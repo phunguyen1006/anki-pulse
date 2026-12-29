@@ -4,6 +4,7 @@ const Mainloop = imports.mainloop;
 const Util = imports.misc.util;
 const {St, Gio, GLib, Clutter, Atk} = imports.gi;
 const Insights = require('./insights');
+const {Keyboard} = require('./keyboard');
 const Model = require('./model');
 const ROOT = GLib.get_user_cache_dir() + '/anki-pulse';
 const CONF = GLib.get_user_config_dir() + '/anki-pulse';
@@ -53,8 +54,10 @@ class Pulse extends Applet.Applet {
         this.wordLabel.connect('notify::hover',()=>this.updateTip());
         this.wordLabel.connect('button-press-event',(_w,event)=>{
             if(event.get_button()!==1 || !this.term) return false;
-            if(this.summary.live && this.term.audio)
-                write(ROOT+'/open.json',{session:this.data.session,time:now(),action:'play',word:this.term.word});
+            this._applet_tooltip.hide();
+            this.playWord();
+            this.pageTo('word');
+            if (!this.menu.isOpen) this.menu.open(true);
             return true;
         });
         this.group.add_child(this.eta);
@@ -69,6 +72,7 @@ class Pulse extends Applet.Applet {
                 if (p && p.profiles && typeof p.profiles === 'object') Object.assign(this.prefs,p);
             } catch(e) { global.logError(e); }
         }
+        if (this.prefs.autoPinyin) this.keyboard=new Keyboard();
         this.seq = 0;
         this.file = Gio.File.new_for_path(ROOT+'/state.json');
         this.monitor = Gio.File.new_for_path(ROOT).monitor_directory(Gio.FileMonitorFlags.NONE,null);
@@ -156,7 +160,7 @@ class Pulse extends Applet.Applet {
         this.panelExtras();
         if (this.actor) this.actor.accessible_name = 'Anki Pulse, '+this.note+(show ? ', '+s.counts[0]+' new, '+s.counts[1]+' learning, '+s.counts[2]+' due' : '');
         if (this.menu.isOpen) {
-            const key = JSON.stringify([d && d.profile, d && d.streak, d && d.decks, this.ids, this.note, this.prefs.bar, this.prefs.motion, this.prefs.icon, this.prefs.theme, this.dark,this.prefs.eta,this.prefs.pinyin,this.prefs.immersion,this.prefs.reminders,this.prefs.dnd,d?.heat]);
+            const key = JSON.stringify([d && d.profile, d && d.streak, d && d.decks, this.ids, this.note, this.prefs.bar, this.prefs.motion, this.prefs.icon, this.prefs.theme, this.dark,this.prefs.eta,this.prefs.pinyin,this.prefs.immersion,this.prefs.reminders,this.prefs.dnd,this.prefs.autoPinyin,d?.heat]);
             if (key !== this.lastMenuKey) this.build();
             this.lastMenuKey = key;
         }
@@ -303,14 +307,14 @@ class Pulse extends Applet.Applet {
         const d=this.data, s=this.summary;
         const t=now();
         const word=this.prefs.immersion && s && !s.stale ? Insights.term(d,t) : null;
+        if (this.menu.isOpen && this.mode==='word' && this.term?.word!==word?.word)
+            this.menu.close();
         this.term=word;
         this.wordLabel.visible=!!word;
         if (word) {
             const py=this.prefs.pinyin ? '  '+word.pinyin : '';
             this.wordLabel.text='│  '+word.word+py;
-            const details=[word.word+'   '+word.pinyin,word.pos,word.meaning,'',word.example,
-                word.reading,word.translation,word.audio && s.live?'Click to listen':''].filter(Boolean);
-            this.wordTip=details.map(v=>v.replace(/(.{1,54})(?:\s+|$)/gu,'$1\n').trim()).join('\n');
+
         }
         const mins=s?.live ? Insights.estimate(d,s) : 0;
         this.eta.visible=!!mins && this.prefs.eta && global.screen_width>=1250;
@@ -331,12 +335,64 @@ class Pulse extends Applet.Applet {
         }
     }
 
-    updateTip() {
-        const tip=this.wordLabel.hover && this.term ? this.wordTip : this.normalTip;
-        if (tip && tip!==this.lastTip) {
-            this.lastTip=tip;
-            this.set_applet_tooltip(tip);
+    playWord() {
+        if (this.term?.audio && this.summary?.live)
+            write(ROOT+'/open.json',{session:this.data.session,time:now(),action:'play',word:this.term.word});
+    }
+
+    wordView() {
+        const text=label('', 'width:364px; font-size:14px; text-align:left;');
+        text.clutter_text.set_line_wrap(true);
+        text.clutter_text.set_line_wrap_mode(imports.gi.Pango.WrapMode.WORD_CHAR);
+        text.clutter_text.set_ellipsize(imports.gi.Pango.EllipsizeMode.NONE);
+        text.clutter_text.set_markup(this.wordMarkup(this.term,false));
+        this.row('pulse-title').box.add_child(text);
+        this.rule();
+        if (this.term.audio && this.summary.live) {
+            const {box}=this.row('pulse-link','Play again',()=>this.playWord());
+            box.add_child(icon('audio-volume-high-symbolic'));
+            box.add_child(label('Play again','padding-left:8px;'));
+        } else {
+            this.row('pulse-detail').box.add_child(label(this.term.audio?'Open Anki to listen':'No recording available'));
         }
+    }
+
+    wordMarkup(w, hint=true) {
+        const esc = text => GLib.markup_escape_text(String(text || ''), -1);
+        const blue = this.dark ? '#91c4ff' : '#195fae';
+        const muted = this.dark ? '#bec5d1' : '#545e6b';
+        const span = (text, size, color, weight='normal') =>
+            '<span size="'+size+'" foreground="'+color+'" weight="'+weight+'">'+esc(text)+'</span>';
+        const ink = this.dark ? '#f5f6f8' : '#181b20';
+        const lines = [span(w.word,'190%',ink,'bold')+'   '+span(w.pinyin,'120%',blue,'medium')
+            +(w.pos ? '    '+span(w.pos,'90%',muted) : '')];
+        if (w.meaning) lines.push(span(w.meaning,'108%',ink));
+        if (w.example) {
+            const sentence=w.example.replace(/([一-鿿])\s+(?=[一-鿿，。！？；：、])/gu,'$1');
+            const example=sentence.split(w.word).map(esc).join('<span foreground="'+blue+'" weight="bold">'+esc(w.word)+'</span>');
+            lines.push('<span size="50%"> </span>', '<span size="135%" foreground="'+ink+'">'+example+'</span>');
+        }
+        if (w.reading) lines.push(span(w.reading,'100%',muted));
+        if (w.translation) lines.push(span(w.translation,'108%',ink));
+        if (hint && w.audio && this.summary.live) lines.push('<span size="40%"> </span>',span('Click to listen','90%',blue,'medium'));
+        return lines.join('\n');
+    }
+
+    updateTip() {
+        const word=this.wordLabel.hover && this.term;
+        const tip=word ? this.wordMarkup(word) : this.normalTip;
+        const key=JSON.stringify([this.dark,!!word,tip]);
+        if (!tip || key===this.lastTip) return;
+        this.lastTip=key;
+        const actor=this._applet_tooltip._tooltip;
+        actor.set_style('text-align:left; font-size:14px; padding:12px 16px; border-radius:9px; '+
+            'box-shadow:0 4px 12px rgba(0,0,0,0.18); border:1px solid '+(this.dark?'#484b51':'#d4d5d8')+
+            '; background-color:'+(this.dark?'#25262a':'#fafafa')+'; color:'+(this.dark?'#f5f6f8':'#181b20')+
+            '; max-width:370px;');
+        actor.clutter_text.set_line_wrap(true);
+        actor.clutter_text.set_line_wrap_mode(imports.gi.Pango.WrapMode.WORD_CHAR);
+        actor.clutter_text.set_ellipsize(imports.gi.Pango.EllipsizeMode.NONE);
+        this.set_applet_tooltip(tip,!!word);
     }
 
     progressList(parent=null,page=0) {
@@ -491,9 +547,13 @@ class Pulse extends Applet.Applet {
         this.rule();
         this.link('Immersion and reminders',()=>this.pageTo('preferences'));
         if (usable) this.link('Decks and subdecks',()=>this.browse());
-        for (const [key,name] of [['bar','Show progress bar'],['motion','Animate count changes']]) {
+        for (const [key,name] of [['autoPinyin','Switch to Pinyin in Anki (Fcitx5)'],['bar','Show progress bar'],['motion','Animate count changes']]) {
             const {box,item}=this.row('pulse-link',name,()=>{
                 this.prefs[key]=!this.prefs[key];
+                if (key==='autoPinyin') {
+                    this.keyboard?.destroy();
+                    this.keyboard=this.prefs.autoPinyin?new Keyboard():null;
+                }
                 this.save();
             });
             item.actor.accessible_role=Atk.Role.CHECK_MENU_ITEM;
@@ -593,7 +653,8 @@ class Pulse extends Applet.Applet {
         // The menu actor survives the rebuild, so keep focus there temporarily.
         if (this.menu.isOpen) this.menu.actor.grab_key_focus();
         this.menu.removeAll();
-        if (this.mode==='preferences') this.preferences();
+        if (this.mode==='word' && this.term) this.wordView();
+        else if (this.mode==='preferences') this.preferences();
         else if (this.mode==='progress' && usable) this.progressView();
         else if (this.mode==='activity' && usable) this.activity();
         else if (this.mode==='forecast' && usable) this.forecastView();
@@ -618,6 +679,7 @@ class Pulse extends Applet.Applet {
 
     on_applet_removed_from_panel() {
         this.dead = true;
+        this.keyboard?.destroy();
         if (this.watch) Mainloop.source_remove(this.watch);
         if (this.monitor) this.monitor.cancel();
         if (this.menu) this.menu.destroy();

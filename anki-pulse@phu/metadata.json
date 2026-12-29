@@ -3,6 +3,6 @@
   "name": "Anki Pulse",
   "description": "Track new, learning and due cards in Anki.",
   "icon": "anki",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "max-instances": 1
 }

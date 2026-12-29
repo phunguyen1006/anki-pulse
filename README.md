@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="#installation"><strong>Install Anki Pulse</strong></a> ·
+  <a href="#new-in-21">New in 2.1</a> ·
   <a href="#preview">Preview</a> ·
   <a href="#using-anki-pulse">Usage</a> ·
   <a href="#privacy">Privacy</a> ·
@@ -17,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Applet-2.0.0-2066ba" alt="Applet 2.0.0">
+  <img src="https://img.shields.io/badge/Applet-2.1.0-2066ba" alt="Applet 2.1.0">
   <img src="https://img.shields.io/badge/Linux_Mint-Cinnamon-317756" alt="Linux Mint Cinnamon">
   <img src="https://img.shields.io/badge/Anki-Desktop-435168" alt="Anki Desktop">
 </p>
@@ -28,9 +29,46 @@
 
 Anki Pulse connects a Python add-on in Anki Desktop to a Cinnamon panel applet. The three counts follow Anki’s **New**, **Learn** and **Due** columns. Open the popup to choose decks or jump back into a review with **Study Now**.
 
-## Preview
+## New in 2.1
 
-All screenshots show the running applet with fictional decks, vocabulary and study history.
+*All screenshots use the running applet with sample vocabulary, fictional decks and simulated study history.*
+
+### Hover to read, click to listen
+
+A Mandarin word appears on the panel every **15 minutes**. Try recalling its meaning before you hover. For a hint, enable **Settings → Immersion and reminders → Show pinyin on panel**.
+
+| Hover · Light | Click · Dark |
+|:---:|:---:|
+| ![Light preview of 彩虹 with pinyin, definition and a highlighted example](docs/demo/immersion.png) | ![Dark vocabulary popup with the same example and a Play again button](docs/demo/word.png) |
+| Preview the meaning, sentence and translation without leaving your current window. | Keep the popup open while you read. Click **Play again** to repeat the recording. |
+
+Clicking the word plays its recording when Anki is open and audio is available. Press **Esc** or click outside to dismiss the popup. Both views follow your **Follow Anki**, **Light** or **Dark** setting. The highlighted word keeps the same size as the rest of the sentence.
+
+The sampler favors previously studied words and words you’ve forgotten. It looks across the profile for compatible Chinese vocabulary notes with a reading, meaning and example. Offline rotation reuses the last batch until the daily cutoff.
+
+### Switch to Pinyin automatically
+
+<img align="right" src="docs/demo/keyboard.png" width="302" alt="Settings with Switch to Pinyin in Anki enabled">
+
+If you use **Fcitx5** on Cinnamon, Pulse can switch input methods when you change windows.
+
+1. Add **Pinyin** to your active Fcitx5 input method group.
+2. Open **Anki Pulse → Settings** and enable **Switch to Pinyin in Anki (Fcitx5)**.
+3. Switch to Anki, then back to your previous app.
+
+| Window focus | Input method |
+|---|---|
+| Text editor | English (US) |
+| Anki | Pinyin |
+| Back to the editor | English (US) |
+
+This option is off by default. It applies to every Anki window, regardless of deck. You can still switch manually until the next focus change.
+
+Pulse reads the input method name to restore the last one it observed. It never reads keystrokes.
+
+<br clear="both">
+
+## Preview
 
 | Light | Dark |
 |:---:|:---:|
@@ -51,16 +89,6 @@ All screenshots show the running applet with fictional decks, vocabulary and stu
 | Compare scheduled reviews with **0, 20, 50 or 100** new cards per day. This changes only the chart. | Get a reminder for a returning learning step, a large evening backlog or an at-risk streak. Choose **Do not disturb** to pause alerts. |
 
 The forecast starts tomorrow. Blue bars count scheduled reviews and interday learning steps before daily limits, excluding overdue cards. Green bars simulate one visit on introduction and returns after one and four days. This simple scenario does not run FSRS or modify your schedule.
-
-### Mandarin immersion
-
-<p align="center">
-  <img src="docs/demo/immersion.png" alt="Hover preview for 彩虹 with pinyin, meaning, example sentence and translation">
-</p>
-
-A new word appears every **15 minutes**. Try recalling its meaning before hovering. Turn on **Show pinyin on panel** for a hint, or click the word to hear its recording when Anki is open. Pulse never grades the card.
-
-The sampler favors previously studied words and words you’ve forgotten. It looks across the profile for compatible Chinese vocabulary notes with a reading, meaning and example. Offline rotation reuses the last batch until the daily cutoff.
 
 ## Installation
 
