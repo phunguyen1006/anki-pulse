@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const I = require('../anki-pulse@phu/insights');
+const data={heat:[5,0], streak:4, batch:100,words:['a','b'],paceN:10,paceMs:120000};
+const s={selected:[{forecast:[3,2,1,0,0,0,0],paceN:2,paceMs:12000}],live:true,total:60,counts:[5,2,53]};
+assert.equal(I.estimate(data,s),6);
+assert.equal(I.estimate(data,{...s,selected:[{}]}),12);
+assert.deepEqual(I.forecast(s.selected,20).map(r=>r.total),[23,42,41,40,60,60,60]);
+assert.equal(I.forecast(s.selected,0)[0].total,3);
+assert.equal(I.term(data,999),'a');
+assert.equal(I.term(data,1000),'b');
+assert.equal(I.term(data,1900),'a');
+assert.equal(I.reminder(data,s,6000,18,{})[0],'backlog');
+assert.equal(I.reminder(data,s,6000,20,{})[0],'streak');
+assert.equal(I.reminder(data,s,6000,12,{next:5999})[0],'relearn');
+assert.equal(I.reminder(data,s,6000,22,{}),null);
+assert.equal(I.reminder(data,s,6000,18,{backlog:1}),null);
+assert.equal(I.reminder(data,{...s,complete:true},6000,20,{}),null);
+console.log('insights OK');

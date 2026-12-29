@@ -31,7 +31,7 @@ def previous_streak(col, start):
         streak += 1
 
 
-def snapshot(col, cache):
+def snapshot(col, cache, options=None):
     tree = col.sched.deck_due_tree()
     cutoff = col.sched.day_cutoff
     start = dt.datetime.fromtimestamp(cutoff) - dt.timedelta(days=1)
@@ -70,5 +70,9 @@ def snapshot(col, cache):
 
     for root in tree.children:
         visit(root)
-    return dict(decks=rows, cutoff=cutoff, streak=cache[cutoff]+int(bool(answers)),
+    extra = {}
+    if options is not None:
+        from .insights import insights
+        extra = insights(col, cache, start, rows, options)
+    return dict(**extra, decks=rows, cutoff=cutoff, streak=cache[cutoff]+int(bool(answers)),
                 updated=int(time.time()))

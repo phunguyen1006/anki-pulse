@@ -2,6 +2,11 @@
 
 Tested on Cinnamon 6.6.9, X11, Anki 26.09.4, at 1366 × 768 with a 25 px top panel.
 
+## Applet 2.0
+
+- Checked deck and subdeck bars, both themes, activity, forecast, immersion hover and pinyin switching on Cinnamon. Public screenshots use a synthetic snapshot.
+- Tested timing boundaries, forecast scenarios, pace fallback and reminder conditions with Node. The isolated review probe also covered Undo and simulated sync.
+
 ## Applet 1.2
 
 - Reproduced a close on destruction of the focused Settings button. Repeated the same activation after the fix and verified the menu stayed open. Clicked Settings, Light, Dark and Follow Anki in sequence on the live panel without closing the menu.

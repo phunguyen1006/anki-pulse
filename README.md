@@ -1,23 +1,66 @@
+<p align="center">
+  <img src="docs/demo/mark.svg" width="96" height="96" alt="">
+</p>
+
 <h1 align="center">Anki Pulse</h1>
 
 <p align="center">
-  See how many cards are left today, right from your Cinnamon panel.
+  See what's due, estimate when you'll finish and review a Mandarin word from your Cinnamon panel.
 </p>
 
 <p align="center">
-  <a href="#installation">Installation</a> ·
+  <a href="#installation"><strong>Install Anki Pulse</strong></a> ·
+  <a href="#preview">Preview</a> ·
   <a href="#using-anki-pulse">Usage</a> ·
   <a href="#privacy">Privacy</a> ·
-  <a href="#troubleshooting">Troubleshooting</a>
+  <a href="https://github.com/phunguyen1006/anki-pulse/issues">Report an issue</a>
 </p>
 
-| Light mode | Dark mode |
+<p align="center">
+  <img src="https://img.shields.io/badge/Applet-2.0.0-2066ba" alt="Applet 2.0.0">
+  <img src="https://img.shields.io/badge/Linux_Mint-Cinnamon-317756" alt="Linux Mint Cinnamon">
+  <img src="https://img.shields.io/badge/Anki-Desktop-435168" alt="Anki Desktop">
+</p>
+
+<p align="center">
+  <img src="docs/demo/panel.png" alt="Panel showing 12 new, 4 learning, 32 due, 70% complete, about 12 minutes left and the word 彩虹">
+</p>
+
+Anki Pulse connects a Python add-on in Anki Desktop to a Cinnamon panel applet. The three counts follow Anki’s **New**, **Learn** and **Due** columns. Open the popup to choose decks or jump back into a review with **Study Now**.
+
+## Preview
+
+All screenshots show the running applet with fictional decks, vocabulary and study history.
+
+| Light | Dark |
 |:---:|:---:|
-| ![Light popup with Spanish Vocabulary selected and 70% progress](docs/demo/light.png) | ![Dark popup showing the same decks and progress](docs/demo/dark.png) |
+| ![Light mode with deck counts and an estimated finish time](docs/demo/light.png) | ![Dark mode with the same study session](docs/demo/dark.png) |
 
-*Both screenshots show the real applet with fictional decks and study statistics.*
+**How much time do I need?** In this example, 48 cards remain. At 15 seconds per answer, that’s roughly **12 minutes** of active study. Pulse uses the last seven Anki days for the selected decks, falling back to the profile average when needed. Breaks and repeated learning steps can push the finish time later.
 
-Anki Pulse pairs a small Anki add-on with a Cinnamon applet. The panel shows **New**, **Learn** and **Due** counts in the same order as Anki. Click it to switch decks, check your streak or return to your study session.
+### Compare decks and plan the week
+
+| Deck progress | Activity heatmap |
+|:---:|:---:|
+| ![Four Mandarin subdecks with progress between 38 and 90 percent](docs/demo/progress.png) | ![Twelve weeks of answers with 75 active days](docs/demo/activity.png) |
+| Open a deck to compare its children. Each bar measures today’s progress, not mastery. | Hover over a day to see how many answers you gave across all decks. The best run covers the displayed 12 weeks. |
+
+| 7-day forecast | Smart reminders |
+|:---:|:---:|
+| ![Scheduled reviews in blue and a scenario with 20 new cards per day in green](docs/demo/forecast.png) | ![Settings for reminders, quiet hours, pinyin and immersion](docs/demo/reminders.png) |
+| Compare scheduled reviews with **0, 20, 50 or 100** new cards per day. This changes only the chart. | Get a reminder for a returning learning step, a large evening backlog or an at-risk streak. Choose **Do not disturb** to pause alerts. |
+
+The forecast starts tomorrow. Blue bars count scheduled reviews and interday learning steps before daily limits, excluding overdue cards. Green bars simulate one visit on introduction and returns after one and four days. This simple scenario does not run FSRS or modify your schedule.
+
+### Mandarin immersion
+
+<p align="center">
+  <img src="docs/demo/immersion.png" alt="Hover preview for 彩虹 with pinyin, meaning, example sentence and translation">
+</p>
+
+A new word appears every **15 minutes**. Try recalling its meaning before hovering. Turn on **Show pinyin on panel** for a hint, or click the word to hear its recording when Anki is open. Pulse never grades the card.
+
+The sampler favors previously studied words and words you’ve forgotten. It looks across the profile for compatible Chinese vocabulary notes with a reading, meaning and example. Offline rotation reuses the last batch until the daily cutoff.
 
 ## Installation
 
@@ -57,11 +100,15 @@ In the demo, 112 answers and 48 remaining cards give **112 ÷ (112 + 48) = 70%**
 
 Answer counts and study time cover the selected decks. Time comes from Anki’s review log. Moving a card between decks can change the breakdown. The streak and **All decks** total cover the entire profile.
 
+### Reminder schedule
+
+Open **Settings → Immersion and reminders** to control estimated time, vocabulary, pinyin and notifications. Pulse checks for a backlog of 50 or more cards from 6 PM and an at-risk streak from 8 PM. Quiet hours run from 10 PM to 8 AM local time. Alerts are spaced at least 20 minutes apart.
+
 ## Privacy
 
 Pulse runs locally without a separate account or network service. The add-on publishes a JSON snapshot after reviews, Undo, sync and profile changes. It also refreshes every 20 seconds while Anki is open. The applet watches the file for updates.
 
-The snapshot contains deck names and IDs, aggregate statistics, timestamps and session metadata. It excludes card questions and answers. **Keep the cache private** when sharing diagnostics.
+The snapshot contains deck names and IDs, aggregate statistics, timestamps and session metadata. With Immersion enabled by default, it also contains up to 12 vocabulary samples including pronunciation, meanings, examples, translations and local audio filenames. Disable Immersion while Anki is open to clear these on the next refresh. **Keep the cache private** when sharing diagnostics.
 
 <details>
 <summary>Local files and directories</summary>
@@ -104,6 +151,7 @@ The Python add-on lives in [anki_pulse](anki_pulse/) and the JavaScript applet i
 
 ```bash
 node tests/model.js
+node tests/insights.js
 bash tests/python.sh tests/scheduler.py
 bash tests/installer.sh
 python3 tests/panel-probe.py

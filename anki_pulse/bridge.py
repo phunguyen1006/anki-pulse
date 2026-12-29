@@ -13,6 +13,7 @@ from aqt.qt import QApplication, QTimer
 from .model import publish, snapshot
 
 ROOT = Path(os.environ.get("XDG_CACHE_HOME") or Path.home()/".cache") / "anki-pulse"
+OPTIONS = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config") / "anki-pulse/options.json"
 STATE = ROOT / "state.json"
 REQUEST = ROOT / "open.json"
 
@@ -76,7 +77,7 @@ class Bridge:
 
     def sync_done(self):
         self.syncing = False
-        self.cache = {}
+        self.cache = {k:v for k,v in self.cache.items() if k!="history"}
         self.changed()
 
     def refresh(self):
@@ -101,7 +102,11 @@ class Bridge:
             print("Anki Pulse:", exc)
             finish()
 
-        QueryOp(parent=mw, op=lambda col: snapshot(col, cache), success=finish
+        try:
+            options=json.loads(OPTIONS.read_text())
+        except (OSError, ValueError):
+            options={}
+        QueryOp(parent=mw, op=lambda col: snapshot(col, cache, options), success=finish
                 ).failure(failed).run_in_background()
 
     def tick(self):
@@ -122,6 +127,16 @@ class Bridge:
             if not isinstance(request, dict) or request.get("session") != self.session:
                 return
             if abs(time.time() - float(request["time"])) > 10:
+                return
+            if request.get("action")=="refresh":
+                self.changed()
+                return
+            if request.get("action")=="play":
+                from aqt.sound import av_player
+                for word in self.last.get("words",[]):
+                    if word["word"]==request.get("word") and word.get("audio"):
+                        av_player.play_file(str(Path(mw.col.media.dir())/word["audio"]))
+                        break
                 return
             did = request.get("deck")
             if QApplication.activeModalWidget():

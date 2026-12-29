@@ -3,6 +3,7 @@ const Popup = imports.ui.popupMenu;
 const Mainloop = imports.mainloop;
 const Util = imports.misc.util;
 const {St, Gio, GLib, Clutter, Atk} = imports.gi;
+const Insights = require('./insights');
 const Model = require('./model');
 const ROOT = GLib.get_user_cache_dir() + '/anki-pulse';
 const CONF = GLib.get_user_config_dir() + '/anki-pulse';
@@ -45,7 +46,20 @@ class Pulse extends Applet.Applet {
         this.group.add_child(this.track);
         this.info = label('Anki','font-weight:bold;');
         this.group.add_child(this.info);
-        this.prefs = {bar:true, motion:true, icon:'hanzi', theme:'auto', profiles:{}};
+        this.eta=label('','font-size:12px;');
+        this.wordLabel=label('','font-size:14px; font-weight:bold; max-width:194px;');
+        this.wordLabel.reactive=true;
+        this.wordLabel.track_hover=true;
+        this.wordLabel.connect('notify::hover',()=>this.updateTip());
+        this.wordLabel.connect('button-press-event',(_w,event)=>{
+            if(event.get_button()!==1 || !this.term) return false;
+            if(this.summary.live && this.term.audio)
+                write(ROOT+'/open.json',{session:this.data.session,time:now(),action:'play',word:this.term.word});
+            return true;
+        });
+        this.group.add_child(this.eta);
+        this.group.add_child(this.wordLabel);
+        this.prefs = {eta:true,immersion:true,pinyin:false,reminders:true,dnd:false,bar:true, motion:true, icon:'hanzi', theme:'auto', profiles:{}};
         GLib.mkdir_with_parents(CONF,448);
         GLib.mkdir_with_parents(ROOT,448);
         this.configPath = CONF+'/options.json';
@@ -65,6 +79,7 @@ class Pulse extends Applet.Applet {
             if (this.data && this.summary) {
                 const s = Model.summarize(this.data,this.ids,now());
                 if (s.stale !== this.summary.stale || s.live !== this.summary.live) this.render();
+                else this.panelExtras();
             }
             return true;
         });
@@ -135,12 +150,13 @@ class Pulse extends Applet.Applet {
             s.stale ? 'New day · Open Anki to refresh' :
             s.live ? 'Today' : (d.status==='sync' ? 'Syncing' : d.status==='error' ?
                 'Update failed' : 'Offline')+' · '+clock(d.updated);
-        this.set_applet_tooltip('Anki Pulse · '+this.note+(show ?
+        this.normalTip=('Anki Pulse · '+this.note+(show ?
             '\nNew '+s.counts[0]+'   Learn '+s.counts[1]+'   Due '+s.counts[2]+
             '\n'+s.selected.map(x=>clean(x.name)).join(', ') : ''));
+        this.panelExtras();
         if (this.actor) this.actor.accessible_name = 'Anki Pulse, '+this.note+(show ? ', '+s.counts[0]+' new, '+s.counts[1]+' learning, '+s.counts[2]+' due' : '');
         if (this.menu.isOpen) {
-            const key = JSON.stringify([d && d.profile, d && d.streak, d && d.decks, this.ids, this.note, this.prefs.bar, this.prefs.motion, this.prefs.icon, this.prefs.theme, this.dark]);
+            const key = JSON.stringify([d && d.profile, d && d.streak, d && d.decks, this.ids, this.note, this.prefs.bar, this.prefs.motion, this.prefs.icon, this.prefs.theme, this.dark,this.prefs.eta,this.prefs.pinyin,this.prefs.immersion,this.prefs.reminders,this.prefs.dnd,d?.heat]);
             if (key !== this.lastMenuKey) this.build();
             this.lastMenuKey = key;
         }
@@ -251,6 +267,14 @@ class Pulse extends Applet.Applet {
         row.counts.forEach((v,i)=>{
             box.add_child(label(String(v),'width:55px; text-align:right; color:'+(this.dark?(v?COLORS[i]:'#afb3bb'):(v?INK[i]:'#676c74'))+';'));
         });
+        if (this.prefs.bar && !choose) {
+            const stats=Model.summarize(this.data,[row.id],now());
+            const mini=this.row('pulse-mini').box;
+            const value=stats.percent;
+            mini.add_child(label(value+'%','width:63px; text-align:right; padding-right:9px;'));
+            const track=this.meter(value,292,4);
+            mini.add_child(track);
+        }
     }
 
     table(rows,choose=false,branch=false) {
@@ -259,7 +283,7 @@ class Pulse extends Applet.Applet {
         for (const title of ['New','Learn','Due'])
             box.add_child(label(title,'text-align:right; width:55px;'));
         this.rule();
-        const size=branch ? 8 : 5;
+        const size=branch ? 7 : 4;
         const pages=Math.max(1,Math.ceil(rows.length/size));
         this.page=Math.min(this.page,pages-1);
         const parents=new Set(this.data.decks.map(r=>r.parent));
@@ -274,9 +298,198 @@ class Pulse extends Applet.Applet {
             ()=>this.pageTo(this.mode,(this.page+1)%pages));
     }
 
+    panelExtras() {
+        if (!this.wordLabel) return;
+        const d=this.data, s=this.summary;
+        const t=now();
+        const word=this.prefs.immersion && s && !s.stale ? Insights.term(d,t) : null;
+        this.term=word;
+        this.wordLabel.visible=!!word;
+        if (word) {
+            const py=this.prefs.pinyin ? '  '+word.pinyin : '';
+            this.wordLabel.text='│  '+word.word+py;
+            const details=[word.word+'   '+word.pinyin,word.pos,word.meaning,'',word.example,
+                word.reading,word.translation,word.audio && s.live?'Click to listen':''].filter(Boolean);
+            this.wordTip=details.map(v=>v.replace(/(.{1,54})(?:\s+|$)/gu,'$1\n').trim()).join('\n');
+        }
+        const mins=s?.live ? Insights.estimate(d,s) : 0;
+        this.eta.visible=!!mins && this.prefs.eta && global.screen_width>=1250;
+        this.eta.text=mins?'~'+mins+' min':'';
+        this.updateTip();
+        if (!s || !s.live || !this.prefs.reminders || this.prefs.dnd || !d.day) return;
+        const key=d.profile+d.day;
+        const last=this.prefs.alerts?.key===key ? this.prefs.alerts : {key};
+        const msg=Insights.reminder(d,s,t,new Date().getHours(),last);
+        if (msg && t-(last.sent||0)>1200) {
+            Util.spawn(['notify-send','--app-name=Anki Pulse','-i','anki','Anki Pulse',msg[1]]);
+            last[msg[0]]=last.sent=t;
+        }
+        if (msg || last.next!==s.next) {
+            last.next=s.next;
+            this.prefs.alerts=last;
+            write(this.configPath,this.prefs);
+        }
+    }
+
+    updateTip() {
+        const tip=this.wordLabel.hover && this.term ? this.wordTip : this.normalTip;
+        if (tip && tip!==this.lastTip) {
+            this.lastTip=tip;
+            this.set_applet_tooltip(tip);
+        }
+    }
+
+    progressList(parent=null,page=0) {
+        this.parentId=parent;
+        this.pageTo('progress',page);
+    }
+
+    progressView() {
+        const all=this.data.decks;
+        const parent=all.find(r=>r.id===this.parentId);
+        this.heading(parent?clean(parent.name):'Deck progress',
+            ()=>parent?this.progressList(parent.parent):this.pageTo('main'));
+        this.rule();
+        const rows=all.filter(r=>r.parent===(parent?.id||null));
+        const folders=new Set(all.map(r=>r.parent));
+        const size=12;
+        const pages=Math.ceil(rows.length/size);
+        const display=parent?[parent]:[];
+        for (const row of display.concat(rows.slice(this.page*size,(this.page+1)*size))) {
+            const canOpen=folders.has(row.id) && row!==parent;
+            const stats=Model.summarize(this.data,[row.id],now());
+            const pct=stats.percent;
+            const {box}=this.row('pulse-deck',row.name+' '+pct+'%',canOpen?()=>this.progressList(row.id):null);
+            box.add_child(label(clean(row.name),'width:150px;'));
+            box.add_child(label(pct+'%','width:48px;text-align:right;padding-right:12px;'));
+            box.add_child(this.meter(pct,130,6));
+            if(canOpen)this.right(box,icon('go-next-symbolic',14));
+            if(row===parent)this.rule();
+        }
+        if (pages>1) this.link('Page '+(this.page+1)+' / '+pages,
+            ()=>this.progressList(this.parentId,(this.page+1)%pages));
+        this.row('pulse-detail').box.add_child(label('Today’s answers ÷ (answers + cards left)'));
+    }
+
+    meter(value,width,height) {
+        const rail=new St.BoxLayout({y_align:Clutter.ActorAlign.CENTER,
+            style:'height:'+height+'px;width:'+width+'px;border-radius:3px;background-color:'+(this.dark?'#50545d':'#dfe2e6')+';'});
+        if(value) rail.add_child(new St.Widget({style:'height:'+height+'px;width:'+Math.round(width*value/100)+'px;background-color:'+(this.dark?'#85b7ff':'#2267bd')+';border-radius:3px;'}));
+        return rail;
+    }
+
+    activity() {
+        this.heading('Activity',()=>this.pageTo('main'));
+        const d=this.data;
+        if (!d.heat) return;
+        this.rule();
+        const end=new Date(d.day+'T12:00:00');
+        const pad=(end.getDay()+1)%7;
+        const days=Array(pad).fill(null).concat(d.heat);
+        const palette=this.dark ? ['#42444a','#245947','#268460','#3cb983','#81eab1'] :
+            ['#e1e5e9','#b9e8cd','#70cd98','#279b61','#10683f'];
+        const date=i=>new Date(end.getFullYear(),end.getMonth(),end.getDate()+i-days.length+1);
+        const fmt=x=>x.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+        const header=this.row('pulse-detail').box;
+        header.add_child(label('All decks · 12 weeks'));
+        this.right(header,label(fmt(date(pad))+' – '+fmt(end)));
+        const months=this.row('pulse-grid').box;
+        months.add_child(label('','width:48px;'));
+        for (let i=0;i<days.length;i+=7) {
+            const day=date(Math.max(i,pad));
+            const newMonth=!i || day.getMonth()!==date(i-7).getMonth();
+            months.add_child(label(newMonth?day.toLocaleDateString('en-US',{month:'short'}):'','font-size:10px; width:24px;'));
+        }
+        for(let j=0;j<7;j++) {
+            const grid=this.row('pulse-grid').box;
+            grid.add_child(label(['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][j],'width:48px; font-size:12px;'));
+            for(let i=j;i<days.length;i+=7) {
+                const n=days[i];
+                const color=n===null?'transparent':palette[n===0?0:n<25?1:n<75?2:n<150?3:4];
+                const cell=new St.Widget({style:'width:20px;height:18px;border-radius:3px;background-color:'+color+';'});
+                if(n!==null) {
+                    cell.reactive=true;
+                    cell.connect('enter-event',()=>{detail.text=fmt(date(i))+' · '+answers(n);return false;});
+                }
+                grid.add_child(cell);
+                grid.add_child(label('','width:4px;'));
+            }
+        }
+        let best=0,run=0;
+        for (const count of d.heat) {
+            run=count?run+1:0;
+            best=Math.max(best,run);
+        }
+        const detail=label('Today · '+answers(d.heat.at(-1)));
+        const info=this.row('pulse-detail').box;
+        info.add_child(detail);
+        this.right(info,label('Best run: '+best+' days'));
+        this.rule();
+        const total=this.row('pulse-progress').box;
+        total.add_child(label(d.heat.filter(Boolean).length+' active days'));
+        this.right(total,label(answers(d.heat.reduce((a,b)=>a+b,0))));
+        this.row('pulse-detail').box.add_child(label('Daily answers: 0, 1–24, 25–74, 75–149, 150+'));
+    }
+
+    forecastView() {
+        this.heading('7-day forecast',()=>this.pageTo('main'));
+        const n=this.prefs.daily||0;
+        this.link('New cards per day: '+n+'   ·   Change',()=>{
+            this.prefs.daily=({0:20,20:50,50:100,100:0})[n];
+            write(this.configPath,this.prefs);
+            this.build();
+        });
+        const rows=Insights.forecast(this.summary.selected,n);
+        const max=Math.max(1,...rows.map(r=>r.total));
+        this.rule();
+        const header=this.row('pulse-detail').box;
+        header.add_child(label('Selected decks'));
+        this.right(header,label('Scheduled  +  Scenario'));
+        rows.forEach((r,i)=>{
+            const day=new Date(this.data.day+'T12:00:00');
+            day.setDate(day.getDate()+1+i);
+            const box=this.row('pulse-deck').box;
+            box.add_child(label(day.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'}),'width:98px;'));
+            const rail=new St.BoxLayout({style:'width:148px;height:8px;',y_align:Clutter.ActorAlign.CENTER});
+            for (const [v,color] of [[r.due,this.dark?'#83baff':'#2369b5'],[r.extra,this.dark?'#65d7a8':'#168354']])
+                if (v) rail.add_child(new St.Widget({style:'width:'+Math.floor(148*v/max)+'px; background-color:'+color+';'}));
+            box.add_child(rail);
+            this.right(box,label(n?r.due+' + '+r.extra+' = '+r.total:String(r.due)));
+        });
+        this.rule();
+        this.row('pulse-progress').box.add_child(label('Week total: '+rows.reduce((v,r)=>v+r.total,0)+' card visits'));
+        this.row('pulse-detail').box.add_child(label('Excludes overdue cards and daily limits.'));
+        this.row('pulse-detail').box.add_child(label('Scenario: new cards return after 1 and 4 days.'));
+    }
+
+    preferences() {
+        this.heading('Immersion and reminders',()=>this.pageTo('settings'));
+        this.rule();
+        for (const [key,name] of [['eta','Estimated time on panel'],['immersion','Immersion · every 15 min'],
+            ['pinyin','Show pinyin on panel'],['reminders','Smart reminders'],['dnd','Do not disturb']]) {
+            const {box,item}=this.row('pulse-link',name,()=>{
+                this.prefs[key]=!this.prefs[key];
+                if (key==='immersion' && this.summary?.live)
+                    write(ROOT+'/open.json',{session:this.data.session,time:now(),action:'refresh'});
+                this.save();
+            });
+            item.actor.accessible_role=Atk.Role.CHECK_MENU_ITEM;
+            if(this.prefs[key]) item.actor.add_accessible_state(Atk.StateType.CHECKED);
+            box.add_child(label(name));
+            this.right(box,this.check(this.prefs[key]));
+        }
+        this.rule();
+        if(this.prefs.immersion && !this.term)
+            this.row('pulse-detail').box.add_child(label('Waiting for compatible vocabulary in Anki.'));
+        this.row('pulse-detail').box.add_child(label('Hover for meaning. Click for audio in Anki.'));
+        this.row('pulse-detail').box.add_child(label('Reminders: learning steps, backlog and streak.'));
+        this.row('pulse-detail').box.add_child(label('Quiet hours: 10 PM – 8 AM'));
+    }
+
     settings(usable) {
         this.heading('Settings',()=>this.pageTo('main'));
         this.rule();
+        this.link('Immersion and reminders',()=>this.pageTo('preferences'));
         if (usable) this.link('Decks and subdecks',()=>this.browse());
         for (const [key,name] of [['bar','Show progress bar'],['motion','Animate count changes']]) {
             const {box,item}=this.row('pulse-link',name,()=>{
@@ -317,19 +530,16 @@ class Pulse extends Applet.Applet {
 
     progress(s,d) {
         this.rule();
-        const total=d.decks.filter(r=>!r.parent).reduce((n,r)=>n+r.answered,0);
+        const total=d.heat?.at(-1) ?? d.decks.filter(r=>!r.parent).reduce((n,r)=>n+r.answered,0);
         if (s.selected.length) {
             const title=s.selected.length===1 ? clean(s.selected[0].name) : s.selected.length+' decks selected';
             const {box}=this.row('pulse-progress');
             box.add_child(label(title,'font-weight:bold; max-width:175px;'));
+            const mins=Insights.estimate(d,s);
             const state=!s.live ? 'Last update' : s.complete ? 'Done for today' :
-                s.total ? s.percent+'%' : s.next ? 'Next at '+clock(s.next) : 'No cards due';
+                s.total ? (mins?'~'+mins+' min · '+clock(now()+mins*60):'Learning pace…') :
+                s.next ? 'Next at '+clock(s.next) : 'No cards due';
             this.right(box,label(state,'font-weight:bold;'));
-            if (s.live && this.prefs.bar && (s.total || s.complete || s.next)) {
-                const rail=this.row('pulse-rail').box;
-                rail.set_style('width:'+WIDTH+'px; height:4px; background-color:'+(this.dark?'#50545d':'#dfe2e6')+'; border-radius:2px;');
-                if (s.percent>0) rail.add_child(new St.Widget({style:'width:'+Math.round(WIDTH*s.percent/100)+'px; background-color:'+(this.dark?'#78adff':'#2267bd')+'; border-radius:2px;'}));
-            }
             const detail=this.row('pulse-detail').box;
             detail.add_child(label(answers(s.done)+' in '+minutes(s.ms)));
             if (total>s.done) this.right(detail,label('All decks: '+answers(total)));
@@ -361,6 +571,10 @@ class Pulse extends Applet.Applet {
         if (usable && d.decks.length) {
             this.table(d.decks.filter(r=>!r.parent || this.ids.includes(r.id)));
             this.progress(s,d);
+            this.rule();
+            this.link('Deck progress',()=>this.progressList());
+            this.link('Activity heatmap',()=>this.pageTo('activity'));
+            if(s.selected.length) this.link('7-day forecast',()=>this.pageTo('forecast'));
         } else if (usable) this.row('pulse-notice').box.add_child(label('No decks available.'));
         const {box}=this.row('pulse-footer');
         this.button(box,'Settings',false,()=>this.pageTo('settings'));
@@ -379,7 +593,11 @@ class Pulse extends Applet.Applet {
         // The menu actor survives the rebuild, so keep focus there temporarily.
         if (this.menu.isOpen) this.menu.actor.grab_key_focus();
         this.menu.removeAll();
-        if (this.mode==='settings') this.settings(usable);
+        if (this.mode==='preferences') this.preferences();
+        else if (this.mode==='progress' && usable) this.progressView();
+        else if (this.mode==='activity' && usable) this.activity();
+        else if (this.mode==='forecast' && usable) this.forecastView();
+        else if (this.mode==='settings') this.settings(usable);
         else if (this.mode==='all' && usable) {
             const rows=this.data.decks, parent=rows.find(r=>r.id===this.parentId);
             this.heading(parent ? clean(parent.name) : 'Select decks',
