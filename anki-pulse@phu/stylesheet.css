@@ -1,0 +1,62 @@
+.menu.pulse-decks-menu {
+    background-color: #fafafa;
+    color: #1a1c20;
+    border: 1px solid #d4d5d8;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.16);
+}
+.menu.pulse-decks-menu .pulse-row {
+    color: #1a1c20;
+    font-size: 14px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background-color: transparent;
+}
+.menu.pulse-decks-menu .pulse-row:active {
+    color: #14161b;
+    background-color: #e8ebef;
+}
+.menu.pulse-decks-menu .pulse-title { padding: 10px; }
+.menu.pulse-decks-menu .pulse-columns { padding: 6px 10px 8px; font-weight: bold; }
+.menu.pulse-decks-menu .pulse-line { padding: 2px 10px; }
+.menu.pulse-decks-menu .pulse-progress { padding: 10px 10px 6px; }
+.menu.pulse-decks-menu .pulse-rail { padding: 2px 10px; }
+.menu.pulse-decks-menu .pulse-detail { padding: 6px 10px; font-size: 13px; color: #535964; }
+.menu.pulse-decks-menu .pulse-notice { color:#525966; }
+.menu.pulse-decks-menu .pulse-footer { padding: 10px 10px 8px; }
+.menu.pulse-decks-menu .pulse-primary, .menu.pulse-decks-menu .pulse-settings {
+    padding: 7px 14px;
+    border: 1px solid #c8cbd1;
+    background-color: #ffffff;
+    border-radius: 6px;
+    color: #202328;
+    font-weight: bold;
+    font-size: 13px;
+}
+.menu.pulse-decks-menu .pulse-settings:hover { background-color:#eff1f4; }
+.menu.pulse-decks-menu .pulse-settings:focus { border-color:#1a62b7; }
+.menu.pulse-decks-menu .pulse-settings:active { background-color:#dce1e8; }
+.menu.pulse-decks-menu .pulse-primary { background-color:#1b60b8; border-color:#174f99; color:white; }
+.menu.pulse-decks-menu .pulse-primary:hover, .menu.pulse-decks-menu .pulse-primary:focus { background-color:#104b98; }
+.menu.pulse-decks-menu .pulse-primary:active { background-color:#103e79; }
+
+.menu.pulse-decks-menu.pulse-dark {
+    background-color: #25262a;
+    border-color: #45474c;
+    color: #f1f2f4;
+}
+.menu.pulse-decks-menu.pulse-dark .pulse-row { color: #f1f2f4; }
+.menu.pulse-decks-menu.pulse-dark .pulse-row:active { background-color: #383b41; }
+.menu.pulse-decks-menu.pulse-dark .pulse-detail,
+.menu.pulse-decks-menu.pulse-dark .pulse-notice { color: #c3c6cc; }
+.menu.pulse-decks-menu.pulse-dark .pulse-settings {
+    background-color: #35373c;
+    border-color: #595d65;
+    color: #f1f2f4;
+}
+.menu.pulse-decks-menu.pulse-dark .pulse-settings:hover { background-color:#42454c; }
+.menu.pulse-decks-menu.pulse-dark .pulse-settings:focus { border-color:#84bbff; }
+.menu.pulse-decks-menu.pulse-dark .pulse-settings:active { background-color:#50555d; }
+.menu.pulse-decks-menu.pulse-dark .pulse-primary { background-color:#2365ba; border-color:#548ce1; }
+.menu.pulse-decks-menu.pulse-dark .pulse-primary:hover,
+.menu.pulse-decks-menu.pulse-dark .pulse-primary:focus { background-color:#194f95; border-color:#a0caff; }

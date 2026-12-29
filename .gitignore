@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.env*
+.venv/
+*.anki2*
+*.apkg
+*.colpkg
+state.json
+options.json
+open.json
+docs/*.png
